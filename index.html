@@ -7,20 +7,22 @@
     <title>Blackboard Module Scheduler</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <!-- PDF.js for parsing PDF schedule tables -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="scheduler-core.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
-
-        body {
-            font-family: 'Inter', sans-serif;
-        }
+        body { font-family: 'Inter', sans-serif; }
+        .lbl { display: block; font-size: .75rem; font-weight: 700; color: rgb(100 116 139); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; }
+        .inp { width: 100%; padding: .5rem; border: 1px solid rgb(203 213 225); border-radius: .25rem; background: #fff; }
+        .inp:focus { outline: none; box-shadow: 0 0 0 2px rgb(99 102 241); }
+        .inp:disabled { background: rgb(241 245 249); color: rgb(148 163 184); }
     </style>
 </head>
 
 <body class="bg-slate-50 text-slate-800 min-h-screen p-4 md:p-8">
 
-    <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden border border-slate-200">
+    <div class="max-w-6xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden border border-slate-200">
 
         <!-- Header -->
         <div class="bg-indigo-600 p-6 text-white flex justify-between items-center">
@@ -28,9 +30,8 @@
                 <h1 class="text-2xl font-bold flex items-center gap-2">
                     <i class="fas fa-calendar-alt"></i> Blackboard Scheduler
                 </h1>
-                <p class="text-indigo-100 text-sm mt-1">Plan your semester modules.</p>
+                <p class="text-indigo-100 text-sm mt-1">Due dates for assignments and discussions, module by module.</p>
             </div>
-            <!-- Navigation to Validator -->
             <a href="validator.html"
                 class="bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold py-2 px-4 rounded transition-colors flex items-center gap-2">
                 Validator Tool <i class="fas fa-arrow-right"></i>
@@ -43,39 +44,39 @@
             <div class="p-6 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 col-span-1">
                 <form id="scheduleForm" onsubmit="event.preventDefault(); generateSchedule();">
 
-                    <!-- Load Course Preset -->
                     <div class="mb-5">
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            Upload Schedule (.docx or .pdf)
-                        </label>
+                        <label class="lbl" for="courseFile">Upload Schedule (.docx or .pdf)</label>
                         <input type="file" id="courseFile" accept=".docx,.pdf" onchange="handleFileUpload(this)"
                             class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 mb-2">
                         <p id="fileLoadStatus" class="text-xs text-slate-400 mb-2"></p>
 
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 mt-2">
-                            Select Course
-                        </label>
-                        <select id="courseSelect" onchange="loadCoursePreset()" disabled
-                            class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white disabled:bg-slate-100 disabled:text-slate-400">
+                        <label class="lbl mt-2" for="courseSelect">Select Course</label>
+                        <select id="courseSelect" onchange="loadCoursePreset()" disabled class="inp">
                             <option value="">Upload a file first...</option>
                         </select>
-                        <p class="text-xs text-slate-400 mt-1">Select a course to auto-fill start date & skips.</p>
+                        <div id="courseInfo" class="hidden mt-2 text-xs text-slate-600 bg-white border border-slate-200 rounded p-2 leading-relaxed"></div>
                     </div>
 
-                    <!-- Start Date -->
-                    <div class="mb-5">
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">First Class
-                            Date</label>
-                        <input type="date" id="startDate" required
-                            class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-colors">
+                    <div class="mb-5 grid grid-cols-2 gap-3">
+                        <div class="col-span-2">
+                            <label class="lbl" for="startDate">First Class Date</label>
+                            <input type="date" id="startDate" required class="inp">
+                        </div>
+                        <div>
+                            <label class="lbl" for="endDate">Last Class Date</label>
+                            <input type="date" id="endDate" class="inp" onchange="syncModuleCount()">
+                        </div>
+                        <div>
+                            <label class="lbl" for="moduleCount">Modules</label>
+                            <input type="number" id="moduleCount" min="1" max="52" value="15" class="inp">
+                        </div>
+                        <p class="col-span-2 text-xs text-slate-400 -mt-1">With a last class date, the module count is worked out from it (skips excluded). You can still override it.</p>
                     </div>
 
-                    <!-- Due Date Logic -->
                     <div class="mb-5">
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Due Day of
-                            Week</label>
-                        <select id="dueDay"
-                            class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white mb-3">
+                        <label class="lbl" for="dueDay">Due Day</label>
+                        <select id="dueDay" class="inp mb-3">
+                            <option value="class">Same day as class</option>
                             <option value="0">Sunday</option>
                             <option value="1">Monday</option>
                             <option value="2">Tuesday</option>
@@ -85,572 +86,334 @@
                             <option value="6">Saturday</option>
                         </select>
 
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Due Time
-                            (For Export)</label>
-                        <input type="time" id="dueTime" value="23:59"
-                            class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <label class="lbl" for="dueTime">Due Time (ET)</label>
+                        <input type="time" id="dueTime" value="23:59" class="inp">
+                        <p id="dueHint" class="text-xs text-slate-400 mt-1"></p>
                     </div>
 
-                    <!-- Skip Dates -->
+                    <div class="mb-5">
+                        <label class="lbl" for="skipDates">Skip Dates</label>
+                        <p class="text-xs text-slate-400 mb-2">The CLASS date to skip, one per line. MM/DD/YY, MM-DD-YY or "Week 7: 02/16/26" all work.</p>
+                        <textarea id="skipDates" rows="4" placeholder="01/19/26&#10;02/16/26"
+                            class="inp font-mono text-sm"></textarea>
+                    </div>
+
                     <div class="mb-6">
-                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Skip Dates
-                            (MM/DD/YY)</label>
-                        <p class="text-xs text-slate-400 mb-2">Enter the exact CLASS date to skip.</p>
-                        <textarea id="skipDates" rows="4" placeholder="11/23/25&#10;12/25/25"
-                            class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 focus:outline-none font-mono text-sm"></textarea>
+                        <label class="flex items-center gap-2 text-sm text-slate-600">
+                            <input type="checkbox" id="showReplies" checked onchange="toggleReplies()">
+                            Show discussion reply due date
+                        </label>
                     </div>
 
-                    <!-- Action Buttons -->
                     <div class="flex flex-col gap-2">
                         <button type="submit"
                             class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded transition-colors flex items-center justify-center gap-2">
                             <i class="fas fa-play"></i> Generate
                         </button>
-                        <button type="button" onclick="exportCSV()" id="exportBtn" disabled
-                            class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2 px-4 rounded transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-file-csv"></i> Export CSV
-                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="exportCSV()" id="exportBtn" disabled
+                                class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2 px-3 rounded transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-file-csv"></i> CSV
+                            </button>
+                            <button type="button" onclick="copyTable()" id="copyBtn" disabled
+                                class="bg-slate-600 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2 px-3 rounded transition-colors flex items-center justify-center gap-2">
+                                <i class="fas fa-copy"></i> <span id="copyLabel">Copy</span>
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
 
-            <!-- Results Table -->
-            <div class="p-0 col-span-2 bg-white max-h-[600px] overflow-y-auto">
+            <!-- Results -->
+            <div class="p-0 col-span-2 bg-white max-h-[760px] overflow-y-auto">
                 <div id="emptyState" class="h-full flex flex-col items-center justify-center text-slate-400 p-10">
                     <i class="fas fa-file-upload text-5xl mb-4 opacity-20"></i>
-                    <p>Upload a .docx schedule to begin</p>
+                    <p>Upload a .docx or .pdf schedule to begin, or fill in the dates by hand.</p>
                 </div>
 
-                <table id="resultTable" class="w-full text-left border-collapse hidden">
+                <div id="resultHeader" class="hidden px-4 pt-4">
+                    <h2 id="resultTitle" class="font-semibold text-slate-700"></h2>
+                    <p id="resultSub" class="text-xs text-slate-500 mt-0.5"></p>
+                    <div id="warnings" class="hidden mt-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded p-3 space-y-1"></div>
+                </div>
+
+                <table id="resultTable" class="w-full text-left border-collapse hidden mt-3">
                     <thead class="bg-slate-100 sticky top-0 shadow-sm">
                         <tr>
-                            <th
-                                class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                                Module</th>
-                            <th
-                                class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                                Class Date</th>
-                            <th
-                                class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                                Due Date</th>
+                            <th class="p-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">Module</th>
+                            <th class="p-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">Class Date</th>
+                            <th class="p-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">Due Date</th>
+                            <th class="p-3 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 reply-col">Discussion Replies Due</th>
                         </tr>
                     </thead>
-                    <tbody id="tableBody" class="divide-y divide-slate-100">
-                        <!-- Rows generated here -->
-                    </tbody>
+                    <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
                 </table>
+                <p id="replyNote" class="hidden reply-col text-xs text-slate-400 px-4 py-3">* The last module has no next class, so its reply date is one class week later. Confirm it against the syllabus.</p>
             </div>
         </div>
     </div>
 
-    <!-- Mammoth.js for .docx parsing -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <script>
-        // Set PDF.js worker path
         pdfjsLib.GlobalWorkerOptions.workerSrc =
             'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     </script>
 
     <script>
-        document.getElementById('startDate').valueAsDate = new Date();
+        const C = window.SchedulerCore;
+        const $ = id => document.getElementById(id);
 
-        // Default empty schedule
+        // Local date, not UTC (valueAsDate = new Date() showed tomorrow's date in the evening)
+        $('startDate').value = C.todayIso();
+        // Keep the module count in step with the dates when a last class date is set
+        $('startDate').addEventListener('change', () => { if ($('endDate').value) syncModuleCount(); });
+        $('skipDates').addEventListener('change', () => { if ($('endDate').value) syncModuleCount(); });
+
         let semesterSchedule = [];
+        let generatedData = [];
+        let currentCourse = null;
 
-        function handleFileUpload(input) {
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        function setStatus(text, cls) {
+            const el = $('fileLoadStatus');
+            el.textContent = text;
+            el.className = 'text-xs mb-2 ' + cls;
+        }
+
+        // ─── File upload ─────────────────────────────────────────────────────
+        async function handleFileUpload(input) {
             const file = input.files[0];
             if (!file) return;
-
-            const statusEl = document.getElementById('fileLoadStatus');
-            statusEl.textContent = 'Loading...';
-            statusEl.className = 'text-xs text-slate-400 mb-2';
-
-            if (file.name.toLowerCase().endsWith('.pdf')) {
-                handlePdfUpload(file, statusEl);
-            } else {
-                // DOCX path (existing)
-                const reader = new FileReader();
-                reader.onload = function (event) {
-                    const arrayBuffer = event.target.result;
-                    mammoth.convertToHtml({ arrayBuffer: arrayBuffer })
-                        .then(result => {
-                            displayResult(result);
-                            statusEl.textContent = '\u2713 Loaded: ' + file.name;
-                            statusEl.className = 'text-xs text-indigo-600 font-bold mb-2';
-                        })
-                        .catch(err => {
-                            handleError(err);
-                            statusEl.textContent = '\u2717 Error loading file.';
-                            statusEl.className = 'text-xs text-red-500 mb-2';
-                        });
-                };
-                reader.readAsArrayBuffer(file);
-            }
-        }
-
-        function displayResult(result) {
-            const html = result.value; // The generated HTML
-            parseCourseHtml(html);
-        }
-
-        function handleError(err) {
-            console.error(err);
-            alert("Error parsing document: " + err.message);
-        }
-
-        function parseCourseHtml(htmlString) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlString, 'text/html');
-            const table = doc.querySelector('table');
-
-            if (!table) {
-                alert("No table found in the document.");
-                return;
-            }
-
-            semesterSchedule = [];
-            const rows = Array.from(table.querySelectorAll('tr'));
-            let currentDay = "";
-            let rowIndex = 0;
-
-            // Skipping header row if it contains "Course No." or "Day"
-            if (rows.length > 0) {
-                const firstRowText = rows[0].innerText.toLowerCase();
-                if (firstRowText.includes("course") || firstRowText.includes("day")) {
-                    rowIndex = 1;
-                }
-            }
-
-            const codeArgs = /^[A-Z]{2,4}\d{3}\./; // Regex to detect course code
-
-            for (; rowIndex < rows.length; rowIndex++) {
-                const cells = rows[rowIndex].querySelectorAll('td');
-                // If shifted, we might have 5 cols (missing Day). If normal, 6 cols.
-                if (cells.length < 5) continue;
-
-                let code, name, startDateRaw, skipRaw;
-
-                // Check first cell to see if it's a Code or Day
-                const cell0Text = cells[0].innerText.trim();
-
-                if (codeArgs.test(cell0Text)) {
-                    // It's a Course Code -> Shifted row (Day merged/missing)
-                    code = cell0Text;
-                    name = cells[1].innerText.trim();
-                    startDateRaw = cells[2].innerText.trim();
-                    skipRaw = cells[4] ? cells[4].innerText.trim() : "";
+            setStatus('Loading...', 'text-slate-400');
+            try {
+                const buf = await file.arrayBuffer();
+                if (file.name.toLowerCase().endsWith('.pdf')) {
+                    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                    const pages = [];
+                    for (let p = 1; p <= pdf.numPages; p++) {
+                        const tc = await (await pdf.getPage(p)).getTextContent();
+                        pages.push(tc.items.map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 })));
+                    }
+                    semesterSchedule = C.parsePdfPages(pages);
                 } else {
-                    // It's a Day (or empty day placeholder) -> Normal 6 columns
-                    if (cells.length < 6) continue; // Must have 6 if not shifted
-
-                    const dayText = cell0Text.replace(/[\n\r]+/g, " ").trim();
-                    if (dayText) {
-                        currentDay = dayText;
-                    }
-
-                    code = cells[1].innerText.trim();
-                    name = cells[2].innerText.trim();
-                    startDateRaw = cells[3].innerText.trim();
-                    skipRaw = cells[5] ? cells[5].innerText.trim() : "";
+                    const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+                    semesterSchedule = C.parseDocxHtml(result.value);
                 }
-
-                if (!code || !startDateRaw) continue;
-
-                // Clean up start date (MM/DD/YY -> YYYY-MM-DD)
-                const startDate = parseDateToIso(startDateRaw);
-
-                // Parse skips
-                const skipDates = [];
-                const distinctDates = new Set();
-                const dateRegex = /(\d{1,2}\/\d{1,2}\/\d{2,4})/g;
-                let match;
-                while ((match = dateRegex.exec(skipRaw)) !== null) {
-                    const iso = parseDateToIso(match[0]);
-                    if (iso && !distinctDates.has(iso)) {
-                        skipDates.push(iso);
-                        distinctDates.add(iso);
-                    }
-                }
-
-                if (startDate) {
-                    semesterSchedule.push({
-                        code: code,
-                        name: `${name} (${currentDay})`,
-                        startDate: startDate,
-                        skipDates: skipDates
-                    });
-                }
+            } catch (err) {
+                console.error(err);
+                semesterSchedule = [];
+                setStatus('✗ Error reading file: ' + err.message, 'text-red-500');
+                populateCourseDropdown();
+                return;
             }
 
             populateCourseDropdown();
             if (semesterSchedule.length === 0) {
-                alert('No courses found. The document table structure may not be recognized.');
+                setStatus('⚠ No courses found. The table layout wasn\'t recognized.', 'text-orange-500 font-bold');
             } else {
-                alert(`Parsed ${semesterSchedule.length} courses from the document.`);
+                setStatus(`✓ Loaded ${file.name} (${semesterSchedule.length} courses)`, 'text-indigo-600 font-bold');
             }
         }
-
-        function parseDateToIso(dateStr) {
-            // Expects MM/DD/YY or MM/DD/YYYY
-            const parts = dateStr.trim().split(/[\/\-\.]/);
-            if (parts.length !== 3) return null;
-
-            let m = parseInt(parts[0], 10);
-            let d = parseInt(parts[1], 10);
-            let y = parseInt(parts[2], 10);
-
-            if (isNaN(m) || isNaN(d) || isNaN(y)) return null;
-
-            // Handle 2 digit year
-            if (y < 100) y += 2000;
-
-            // Return YYYY-MM-DD
-            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        }
-
-        // ─── PDF Upload & Parsing ────────────────────────────────────────────────
-
-        async function handlePdfUpload(file, statusEl) {
-            try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                semesterSchedule = [];
-
-                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-                    const page = await pdf.getPage(pageNum);
-                    const textContent = await page.getTextContent();
-                    // Capture actual rendered width from PDF.js (item.width)
-                    const pageItems = textContent.items
-                        .map(item => ({
-                            text: item.str,
-                            x: item.transform[4],
-                            y: item.transform[5],
-                            w: item.width || 0
-                        }))
-                        .filter(item => item.text.length > 0);
-
-                    const rows = groupItemsIntoRows(pageItems, 4);
-                    parsePdfRows(rows);
-                }
-
-                populateCourseDropdown();
-
-                if (semesterSchedule.length === 0) {
-                    statusEl.textContent = '\u26A0 No courses found. Check PDF format.';
-                    statusEl.className = 'text-xs text-orange-500 font-bold mb-2';
-                    alert('No courses were found in the PDF. The table layout may not be recognized.');
-                } else {
-                    statusEl.textContent = '\u2713 Loaded: ' + file.name + ' (' + semesterSchedule.length + ' courses)';
-                    statusEl.className = 'text-xs text-indigo-600 font-bold mb-2';
-                    alert('Parsed ' + semesterSchedule.length + ' courses from the PDF.');
-                }
-            } catch (err) {
-                console.error(err);
-                statusEl.textContent = '\u2717 Error parsing PDF: ' + err.message;
-                statusEl.className = 'text-xs text-red-500 mb-2';
-                alert('Error parsing PDF: ' + err.message);
-            }
-        }
-
-        /**
-         * Group text items by Y coordinate (bottom-up in PDF space).
-         * Items within `tolerance` units of each other share the same row.
-         */
-        function groupItemsIntoRows(items, tolerance) {
-            // Sort top-to-bottom (high Y first in PDF space), left-to-right
-            items.sort((a, b) => b.y - a.y || a.x - b.x);
-            const rows = [];
-            let curRow = [];
-            let curY = null;
-
-            for (const item of items) {
-                if (curY === null || Math.abs(item.y - curY) <= tolerance) {
-                    curRow.push(item);
-                    // Keep curY as the first item's Y (don't average — avoids drift)
-                    if (curY === null) curY = item.y;
-                } else {
-                    if (curRow.length) rows.push(curRow);
-                    curRow = [item];
-                    curY = item.y;
-                }
-            }
-            if (curRow.length) rows.push(curRow);
-            return rows;
-        }
-
-        /**
-         * Strategy: For each row, concatenate all text items (sorted L→R),
-         * joining adjacent fragments directly or with a space for wider gaps.
-         * Then extract course code and the first date found after it using regex.
-         *
-         * TDACM PDF columns (approx): Day | Course No. | Name | Start | End | ...
-         * We grab: Course Code + first date after code = Start Date.
-         */
-        function parsePdfRows(rows) {
-
-            const courseCodeRe = /\b([A-Z]{2,5}\d{3,4}[\.\-]?\d{0,3}[A-Z]{0,2})\b/;
-            const dateRe       = /\b(\d{1,2})[\-\/](\d{1,2})[\-\/](\d{2,4})\b/g;
-            const dayNames     = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)$/i;
-
-            let currentDay = '';
-
-            for (const rowItems of rows) {
-                if (rowItems.length === 0) continue;
-
-                // Sort items left-to-right
-                const sorted = [...rowItems].sort((a, b) => a.x - b.x);
-
-                // Build row string: join fragments (gap ≤ 3) directly;
-                // larger gaps get a space so regex word boundaries work.
-                let rowText = sorted[0].text.replace(/[\r\n]/g, ' ');
-                let prevEndX = sorted[0].x + (sorted[0].w > 0 ? sorted[0].w : sorted[0].text.length * 4);
-
-                for (let i = 1; i < sorted.length; i++) {
-                    const it  = sorted[i];
-                    const gap = it.x - prevEndX;
-                    const txt = it.text.replace(/[\r\n]/g, ' ');
-                    rowText  += (gap <= 3) ? txt : ' ' + txt;
-                    prevEndX  = it.x + (it.w > 0 ? it.w : it.text.length * 4);
-                }
-
-                // Skip blank or header rows
-                if (!rowText.trim()) continue;
-                if (/^(day|course|no\.|name|start|end|skip|no-class|holiday|#\s*mod)/i.test(rowText.trim())) continue;
-
-                // Extract course code
-                const codeMatch = rowText.match(courseCodeRe);
-                if (!codeMatch) continue;
-                const code = codeMatch[1];
-                const codeEnd = codeMatch.index + codeMatch[0].length;
-
-                // Extract day name from start of row (if present before the code)
-                const prefix = rowText.slice(0, codeMatch.index).trim();
-                if (dayNames.test(prefix)) currentDay = prefix;
-
-                // Find the FIRST date that appears AFTER the course code in the row text
-                dateRe.lastIndex = codeEnd;
-                const dateMatch = dateRe.exec(rowText);
-                if (!dateMatch) continue;
-                const startDate = parseDateToIso(dateMatch[0]);
-                if (!startDate) continue;
-
-                // Skip dates: PDF rows don't have skip dates (the second date is the end date)
-                const skipDates = [];
-                const seen = new Set([startDate]);
-                let dm;
-                dateRe.lastIndex = dateMatch.index + dateMatch[0].length;
-                while ((dm = dateRe.exec(rowText)) !== null) {
-                    const iso = parseDateToIso(dm[0]);
-                    if (iso && !seen.has(iso)) { skipDates.push(iso); seen.add(iso); }
-                }
-
-                // Extract course name: text between code end and first date
-                const nameRaw = rowText.slice(codeEnd, dateMatch.index).trim();
-
-                // Skip duplicates
-                if (semesterSchedule.find(c => c.code === code)) continue;
-
-                semesterSchedule.push({
-                    code:       code,
-                    name:       nameRaw + (currentDay ? ' (' + currentDay + ')' : ''),
-                    startDate:  startDate,
-                    skipDates:  skipDates
-                });
-            }
-        } // end parsePdfRows
-
-        // ─── End PDF Parsing ─────────────────────────────────────────────────────
 
         function populateCourseDropdown() {
-
-            const select = document.getElementById('courseSelect');
-            select.innerHTML = '<option value="">Manual Input</option>';
-
+            const select = $('courseSelect');
             if (semesterSchedule.length === 0) {
                 select.disabled = true;
                 select.innerHTML = '<option value="">Upload a file first...</option>';
                 return;
             }
-
             select.disabled = false;
-            semesterSchedule.forEach(course => {
-                const option = document.createElement('option');
-                option.value = course.code;
-                option.textContent = `${course.code} - ${course.name}`;
-                select.appendChild(option);
-            });
+            select.innerHTML = '<option value="">Manual input</option>';
+            // Group by class day for easier scanning
+            const groups = {};
+            for (const c of semesterSchedule) {
+                const g = c.async ? 'Asynchronous' : c.classDay;
+                (groups[g] = groups[g] || []).push(c);
+            }
+            const order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Asynchronous'];
+            for (const g of order) {
+                if (!groups[g]) continue;
+                const og = document.createElement('optgroup');
+                og.label = g;
+                for (const c of groups[g]) {
+                    const o = document.createElement('option');
+                    o.value = c.code;
+                    o.textContent = C.courseLabel(c);
+                    og.appendChild(o);
+                }
+                select.appendChild(og);
+            }
         }
 
         function loadCoursePreset() {
-            const select = document.getElementById('courseSelect');
-            const selectedCode = select.value;
+            const code = $('courseSelect').value;
+            currentCourse = semesterSchedule.find(c => c.code === code) || null;
+            const info = $('courseInfo');
+            if (!currentCourse) { info.classList.add('hidden'); updateDueHint(); return; }
 
-            if (!selectedCode) return; // "Manual" selected
+            const c = currentCourse;
+            $('startDate').value = c.startDate;
+            $('endDate').value = c.endDate || '';
+            $('skipDates').value = c.skipDates.map(C.fmtShort).join('\n');
 
-            const course = semesterSchedule.find(c => c.code === selectedCode);
-            if (course) {
-                // Set Start Date
-                document.getElementById('startDate').value = course.startDate;
+            const rule = C.defaultDueRule(c);
+            $('dueDay').value = String(rule.dueDay);
+            $('dueTime').value = C.minutesToHHMM(rule.dueTime);
 
-                // Set Skip Dates
-                // Format YYYY-MM-DD to MM/DD/YY for the textarea
-                const formattedSkips = course.skipDates.map(dateStr => {
-                    const [y, m, d] = dateStr.split('-');
-                    return `${m}/${d}/${y.slice(2)}`;
-                }).join('\n');
+            if (c.moduleCount) $('moduleCount').value = c.moduleCount;
+            else syncModuleCount();
 
-                document.getElementById('skipDates').value = formattedSkips;
-            }
+            const time = c.async ? 'Asynchronous' : `${c.classDay}s ${C.fmtTime12(c.startTime)}${c.endTime != null ? ' to ' + C.fmtTime12(c.endTime) : ''} ET`;
+            info.innerHTML = `<b>${esc(c.code)}</b> ${esc(c.name)}<br>${esc(time)}` +
+                (c.faculty ? `<br>Faculty: ${esc(c.faculty)}` : '') +
+                `<br>${C.fmtShort(c.startDate)} to ${c.endDate ? C.fmtShort(c.endDate) : '?'}` +
+                (c.skipDates.length ? ` &middot; skips ${c.skipDates.map(C.fmtShort).join(', ')}` : ' &middot; no skips') +
+                (c.async ? '<br><span class="text-amber-700">Async course: due day defaults to Sunday 11:59 PM, and modules are counted weekly. Check the module count against the course.</span>' : '');
+            info.classList.remove('hidden');
+            updateDueHint();
+            generateSchedule();
         }
 
-        let generatedData = [];
+        function readSkipDates() {
+            // Pull every date out of the textarea, whatever the surrounding text
+            return Array.from(new Set(C.findDates($('skipDates').value).map(d => d.iso)));
+        }
 
-        function parseDateString(dateStr) {
-            const parts = dateStr.trim().split(/[-/.]/);
-            if (parts.length !== 3) return null;
-            let y, m, d;
-            if (parts[0].length === 4) {
-                y = parseInt(parts[0]);
-                m = parseInt(parts[1]) - 1;
-                d = parseInt(parts[2]);
+        function syncModuleCount() {
+            const n = C.countModules($('startDate').value, $('endDate').value, readSkipDates());
+            if (n) $('moduleCount').value = n;
+        }
+
+        function updateDueHint() {
+            const c = currentCourse;
+            const hint = $('dueHint');
+            if (c && !c.async && c.startTime != null) {
+                hint.textContent = `Class starts ${C.fmtTime12(c.startTime)}. "Before class" = 5 min earlier (${C.fmtTime12(c.startTime - 5)}).`;
             } else {
-                m = parseInt(parts[0]) - 1;
-                d = parseInt(parts[1]);
-                y = parseInt(parts[2]);
-                if (y < 100) y += 2000;
+                hint.textContent = '';
             }
-            return new Date(y, m, d);
         }
 
-        // Format to 12-hour time (e.g., 11:59 PM)
-        function formatTime12(timeStr) {
-            const [hours, mins] = timeStr.split(':');
-            let h = parseInt(hours);
-            const m = parseInt(mins);
-            const ampm = h >= 12 ? 'PM' : 'AM';
-            h = h % 12;
-            h = h ? h : 12; // the hour '0' should be '12'
-            return `${h}:${m.toString().padStart(2, '0')} ${ampm}`;
-        }
-
-        function formatDate(dateObj) {
-            const y = dateObj.getFullYear().toString().slice(-2);
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${m}/${d}/${y}`;
-        }
-
-        function formatInternalCheck(dateObj) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        function getDayName(dateObj) {
-            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            return days[dateObj.getDay()];
-        }
-
+        // ─── Generate ────────────────────────────────────────────────────────
         function generateSchedule() {
-            const startDateInput = document.getElementById('startDate').value;
-            const dueDayIndex = parseInt(document.getElementById('dueDay').value);
-            const dueTimeInput = document.getElementById('dueTime').value;
-            const skipInput = document.getElementById('skipDates').value;
+            const startDate = $('startDate').value;
+            if (!startDate) { alert('Please select a first class date.'); return; }
 
-            if (!startDateInput) {
-                alert("Please select a start date.");
-                return;
-            }
+            const dueDayRaw = $('dueDay').value;
+            const dueDay = dueDayRaw === 'class' ? 'class' : Number(dueDayRaw);
+            const dueTime = C.hhmmToMinutes($('dueTime').value) ?? 23 * 60 + 59;
+            const timeStr = C.fmtTime12(dueTime);
+            const mc = parseInt($('moduleCount').value, 10);
 
-            const skipDates = new Set();
-            const tokens = skipInput.split(/[\n,]/);
-            tokens.forEach(t => {
-                const cleanT = t.trim();
-                if (cleanT) {
-                    const d = parseDateString(cleanT);
-                    if (d && !isNaN(d)) {
-                        skipDates.add(formatInternalCheck(d));
-                    }
-                }
+            const result = C.buildSchedule({
+                startDate,
+                endDate: $('endDate').value || null,
+                moduleCount: mc > 0 ? mc : null,
+                skipDates: readSkipDates(),
+                dueDay,
+                dueTime,
             });
 
-            const formattedTime = formatTime12(dueTimeInput);
-
-            let currentDate = parseDateString(startDateInput);
-            let moduleCount = 1;
-            generatedData = [];
-
-            const tbody = document.getElementById('tableBody');
-            tbody.innerHTML = '';
-
-            while (moduleCount <= 15) {
-                const dateStrForCheck = formatInternalCheck(currentDate);
-
-                if (skipDates.has(dateStrForCheck)) {
-                    const row = document.createElement('tr');
-                    row.className = "bg-red-50";
-                    row.innerHTML = `
-                        <td class="p-3 text-red-500 font-bold border-l-4 border-red-500">NO CLASS</td>
-                        <td class="p-3 text-red-500">${formatDate(currentDate)} ${getDayName(currentDate)}</td>
-                        <td class="p-3 text-slate-400 italic">Skipped</td>
-                    `;
-                    tbody.appendChild(row);
-
-                    currentDate.setDate(currentDate.getDate() + 7);
-                    continue;
-                }
-
-                const currentDayIndex = currentDate.getDay();
-                let daysToAdd = (dueDayIndex - currentDayIndex + 7) % 7;
-
-                let dueDate = new Date(currentDate);
-                dueDate.setDate(dueDate.getDate() + daysToAdd);
-
-                const dateStr = `${formatDate(dueDate)} ${getDayName(dueDate)}`;
-                const dueDateTime = `${dateStr} ${formattedTime}`;
-
-                generatedData.push({
-                    module: `Module ${moduleCount}`,
-                    classDate: `${formatDate(currentDate)} ${getDayName(currentDate)}`,
-                    dueDate: dueDateTime
-                });
-
-                const row = document.createElement('tr');
-                row.className = "hover:bg-slate-50 transition-colors";
-                row.innerHTML = `
-                    <td class="p-3 font-medium text-slate-700">Module ${moduleCount}</td>
-                    <td class="p-3 text-slate-600">${formatDate(currentDate)} ${getDayName(currentDate)}</td>
-                    <td class="p-3 font-semibold text-indigo-600">${dueDateTime}</td>
-                `;
-                tbody.appendChild(row);
-
-                moduleCount++;
-                currentDate.setDate(currentDate.getDate() + 7);
+            // Header + warnings
+            const c = currentCourse && currentCourse.startDate === startDate ? currentCourse : null;
+            $('resultTitle').textContent = c ? `${c.code} ${c.name}` : 'Custom schedule';
+            const dueDesc = dueDay === 'class' ? 'on the class day' : `on ${C.DAY_LONG[dueDay]}s`;
+            $('resultSub').textContent = `${result.moduleCount} modules, classes on ${C.DAY_LONG[C.weekday(startDate)]}s, due ${dueDesc} at ${timeStr} ET`;
+            const w = $('warnings');
+            if (result.warnings.length) {
+                w.innerHTML = result.warnings.map(x => `<div><i class="fas fa-exclamation-triangle mr-1"></i>${esc(x)}</div>`).join('');
+                w.classList.remove('hidden');
+            } else {
+                w.classList.add('hidden');
             }
 
-            document.getElementById('resultTable').classList.remove('hidden');
-            document.getElementById('emptyState').classList.add('hidden');
-            document.getElementById('exportBtn').disabled = false;
+            // Table
+            generatedData = [];
+            const tbody = $('tableBody');
+            tbody.innerHTML = '';
+            for (const r of result.rows) {
+                const tr = document.createElement('tr');
+                if (r.type === 'skip') {
+                    tr.className = 'bg-red-50';
+                    tr.innerHTML = `
+                        <td class="p-3 text-red-500 font-bold border-l-4 border-red-500">NO CLASS</td>
+                        <td class="p-3 text-red-500">${C.fmtWithDay(r.classDate)}</td>
+                        <td class="p-3 text-slate-400 italic">Skipped</td>
+                        <td class="p-3 reply-col"></td>`;
+                } else {
+                    const due = `${C.fmtWithDay(r.dueDate)} ${timeStr}`;
+                    const reply = `${C.fmtWithDay(r.replyDate)} ${timeStr}${r.replyEstimated ? ' *' : ''}`;
+                    generatedData.push({
+                        module: `Module ${r.module}`,
+                        classDate: C.fmtWithDay(r.classDate),
+                        dueDate: due,
+                        replyDate: reply,
+                    });
+                    tr.className = 'hover:bg-slate-50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="p-3 font-medium text-slate-700">Module ${r.module}</td>
+                        <td class="p-3 text-slate-600">${C.fmtWithDay(r.classDate)}</td>
+                        <td class="p-3 font-semibold text-indigo-600">${due}</td>
+                        <td class="p-3 text-slate-600 reply-col">${reply}</td>`;
+                }
+                tbody.appendChild(tr);
+            }
+
+            $('resultTable').classList.remove('hidden');
+            $('resultHeader').classList.remove('hidden');
+            $('emptyState').classList.add('hidden');
+            $('exportBtn').disabled = false;
+            $('copyBtn').disabled = false;
+            toggleReplies();
+        }
+
+        function toggleReplies() {
+            const show = $('showReplies').checked;
+            document.querySelectorAll('.reply-col').forEach(el => el.classList.toggle('hidden', !show));
+            if (show && !generatedData.some(r => r.replyDate.endsWith('*'))) $('replyNote').classList.add('hidden');
+        }
+
+        // ─── Export ──────────────────────────────────────────────────────────
+        function tableRows() {
+            const showReplies = $('showReplies').checked;
+            const header = ['Module', 'Class Date', 'Due Date'];
+            if (showReplies) header.push('Discussion Replies Due');
+            const rows = generatedData.map(r => {
+                const row = [r.module, r.classDate, r.dueDate];
+                if (showReplies) row.push(r.replyDate);
+                return row;
+            });
+            return [header, ...rows];
         }
 
         function exportCSV() {
             if (generatedData.length === 0) return;
-
-            let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "Module,Class Date,Due Date\n";
-
-            generatedData.forEach(row => {
-                csvContent += `${row.module},${row.classDate},${row.dueDate}\n`;
-            });
-
-            const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", "blackboard_schedule.csv");
+            const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+            const csv = tableRows().map(r => r.map(q).join(',')).join('\r\n');
+            const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const code = currentCourse && currentCourse.startDate === $('startDate').value ? currentCourse.code : 'schedule';
+            link.href = url;
+            link.download = `blackboard_${code}.csv`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function copyTable() {
+            if (generatedData.length === 0) return;
+            const tsv = tableRows().map(r => r.join('\t')).join('\n');
+            try {
+                await navigator.clipboard.writeText(tsv);
+                $('copyLabel').textContent = 'Copied';
+            } catch (e) {
+                $('copyLabel').textContent = 'Failed';
+            }
+            setTimeout(() => { $('copyLabel').textContent = 'Copy'; }, 1500);
         }
     </script>
 </body>

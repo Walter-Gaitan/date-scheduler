@@ -6,26 +6,30 @@
     <title>Blackboard Schedule Validator</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <!-- PDF.js for parsing PDF schedule tables -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="scheduler-core.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
         body { font-family: 'Inter', sans-serif; }
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .lbl { display: block; font-size: .75rem; font-weight: 700; color: rgb(100 116 139); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; }
+        .inp { width: 100%; padding: .5rem; border: 1px solid rgb(203 213 225); border-radius: .25rem; background: #fff; font-size: .875rem; }
+        .inp:focus { outline: none; box-shadow: 0 0 0 2px rgb(16 185 129); }
+        .inp:disabled { background: rgb(241 245 249); color: rgb(148 163 184); }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen p-4 md:p-8">
 
-    <div class="max-w-5xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden border border-slate-200">
-        
-        <!-- Header -->
+    <div class="max-w-6xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden border border-slate-200">
+
         <div class="bg-emerald-700 p-6 text-white flex justify-between items-center">
             <div>
                 <h1 class="text-2xl font-bold flex items-center gap-2">
-                    <i class="fas fa-check-double"></i> Schedule Validator v2.0
+                    <i class="fas fa-check-double"></i> Schedule Validator v3.0
                 </h1>
-                <p class="text-emerald-100 text-sm mt-1">Upload the PDF schedule and Blackboard HTML to verify dates.</p>
+                <p class="text-emerald-100 text-sm mt-1">Check a saved Blackboard page against the term schedule.</p>
             </div>
             <a href="index.html" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2 px-4 rounded transition-colors flex items-center gap-2">
                 <i class="fas fa-arrow-left"></i> Back to Scheduler
@@ -33,61 +37,64 @@
         </div>
 
         <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6 border-b border-slate-200">
-            <!-- Step 1: PDF -->
+            <!-- Step 1: schedule -->
             <div class="bg-slate-50 p-4 rounded border border-slate-200">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                    <i class="fas fa-file-pdf text-red-500 mr-1"></i>1. Upload Schedule (PDF)
-                </label>
-                <input type="file" id="pdfFile" accept=".pdf" class="block w-full text-sm text-slate-500
+                <label class="lbl"><i class="fas fa-file-pdf text-red-500 mr-1"></i>1. Schedule (.docx or .pdf)</label>
+                <input type="file" id="schedFile" accept=".pdf,.docx" class="block w-full text-sm text-slate-500
                     file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold
                     file:bg-red-50 file:text-red-700 hover:file:bg-red-100 mb-2"/>
-                <p id="pdfStatus" class="text-xs text-slate-400">No file selected.</p>
-                <div id="pdfPreview" class="mt-2 hidden">
-                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Parsed Modules:</p>
-                    <div id="pdfModuleList" class="max-h-40 overflow-y-auto text-xs text-slate-600 bg-white border border-slate-200 rounded p-2 font-mono leading-relaxed"></div>
-                </div>
+                <p id="schedStatus" class="text-xs text-slate-400">No file selected.</p>
             </div>
 
             <!-- Step 2: HTML -->
             <div class="bg-slate-50 p-4 rounded border border-slate-200">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                    <i class="fas fa-file-code text-blue-500 mr-1"></i>2. Upload Blackboard (HTML)
-                </label>
+                <label class="lbl"><i class="fas fa-file-code text-blue-500 mr-1"></i>2. Blackboard page (.html)</label>
                 <input type="file" id="htmlFile" accept=".html,.htm" class="block w-full text-sm text-slate-500
                     file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold
                     file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-2"/>
                 <p id="htmlStatus" class="text-xs text-slate-400">No file selected.</p>
+                <p class="text-xs text-slate-400 mt-1">Save the course outline (or gradebook) page with Ctrl+S, "Webpage, complete".</p>
             </div>
 
-            <!-- Step 3: Time Setting -->
+            <!-- Step 3: course + rule -->
             <div class="bg-slate-50 p-4 rounded border border-slate-200">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                    <i class="fas fa-clock text-emerald-600 mr-1"></i>3. Expected Time
-                </label>
-                <p class="text-xs text-slate-500 mb-2">The time to verify for every module.</p>
-                <input type="time" id="globalTime" value="23:59" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 focus:outline-none"/>
-                <div class="mt-3">
-                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Course Filter (optional)</label>
-                    <input type="text" id="courseFilter" placeholder="e.g. NUR301" class="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-                    <p class="text-xs text-slate-400 mt-1">Leave blank to validate all courses.</p>
+                <label class="lbl" for="courseSelect"><i class="fas fa-clock text-emerald-600 mr-1"></i>3. Course &amp; due rule</label>
+                <select id="courseSelect" class="inp mb-2" disabled onchange="applyCourseDefaults()">
+                    <option value="">Upload a schedule first...</option>
+                </select>
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="dueDay" class="inp">
+                        <option value="class">Class day</option>
+                        <option value="0">Sunday</option>
+                        <option value="1">Monday</option>
+                        <option value="2">Tuesday</option>
+                        <option value="3">Wednesday</option>
+                        <option value="4">Thursday</option>
+                        <option value="5">Friday</option>
+                        <option value="6">Saturday</option>
+                    </select>
+                    <input type="time" id="dueTime" value="23:59" class="inp"/>
                 </div>
+                <p id="ruleHint" class="text-xs text-slate-400 mt-1">TDAC live sections: class day, 5 min before class.</p>
             </div>
         </div>
 
-        <div class="p-6 bg-slate-50 flex justify-between items-center">
-            <p id="parseMessage" class="text-xs text-slate-400 italic"></p>
-            <button onclick="runValidation()" id="validateBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded shadow transition-colors flex items-center gap-2">
+        <div class="p-6 bg-slate-50 flex justify-between items-center gap-4">
+            <p id="parseMessage" class="text-xs text-slate-500 italic"></p>
+            <button onclick="runValidation()" id="validateBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded shadow transition-colors flex items-center gap-2 shrink-0">
                 <i class="fas fa-search"></i> Verify Schedule
             </button>
         </div>
+
+        <div id="summary" class="hidden px-6 py-3 text-sm border-t border-slate-200"></div>
 
         <div class="p-0 overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead class="bg-slate-100 border-t border-slate-200">
                     <tr>
-                        <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b">Course</th>
                         <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b">Module</th>
                         <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b">Expected Due</th>
+                        <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b">Replies Due</th>
                         <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b">Status</th>
                         <th class="p-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b w-1/3">Context Found</th>
                     </tr>
@@ -100,369 +107,255 @@
     </div>
 
     <script>
-        // Set PDF.js worker
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+    <script>
+        const C = window.SchedulerCore;
+        const $ = id => document.getElementById(id);
+        const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-        let parsedSchedule = []; // [{course, module, dueDate}]
+        let courses = [];
         let htmlContent = null;
 
-        // ─── PDF Upload Handler ────────────────────────────────────────────────────
-        document.getElementById('pdfFile').addEventListener('change', async function(e) {
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+        function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+        // ─── Schedule upload (same parser as the scheduler) ─────────────────
+        $('schedFile').addEventListener('change', async e => {
             const file = e.target.files[0];
             if (!file) return;
-
-            const statusEl = document.getElementById('pdfStatus');
-            statusEl.innerHTML = '<i class="fas fa-circle-notch spin mr-1"></i>Parsing PDF...';
+            const statusEl = $('schedStatus');
+            statusEl.innerHTML = '<i class="fas fa-circle-notch spin mr-1"></i>Parsing...';
             statusEl.className = 'text-xs text-slate-500';
-
             try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-                parsedSchedule = await extractScheduleFromPdf(pdf);
-
-                if (parsedSchedule.length === 0) {
-                    statusEl.innerText = '⚠ No module data found. Check PDF format.';
+                const buf = await file.arrayBuffer();
+                if (file.name.toLowerCase().endsWith('.pdf')) {
+                    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                    const pages = [];
+                    for (let p = 1; p <= pdf.numPages; p++) {
+                        const tc = await (await pdf.getPage(p)).getTextContent();
+                        pages.push(tc.items.map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 })));
+                    }
+                    courses = C.parsePdfPages(pages);
+                } else {
+                    courses = C.parseDocxHtml((await mammoth.convertToHtml({ arrayBuffer: buf })).value);
+                }
+                if (!courses.length) {
+                    statusEl.innerText = '⚠ No courses found. Check the file format.';
                     statusEl.className = 'text-xs text-orange-600 font-bold';
                 } else {
-                    statusEl.innerText = `✓ Loaded: ${file.name} (${parsedSchedule.length} entries)`;
+                    statusEl.innerText = `✓ ${file.name} (${courses.length} courses)`;
                     statusEl.className = 'text-xs text-emerald-600 font-bold';
-                    showPdfPreview();
                 }
             } catch (err) {
                 console.error(err);
-                statusEl.innerText = '✗ Error parsing PDF: ' + err.message;
+                courses = [];
+                statusEl.innerText = '✗ Error: ' + err.message;
                 statusEl.className = 'text-xs text-red-600 font-bold';
             }
+            fillCourses();
+            autoPickCourse();
         });
 
-        // ─── HTML Upload Handler ───────────────────────────────────────────────────
-        document.getElementById('htmlFile').addEventListener('change', function(e) {
+        function fillCourses() {
+            const sel = $('courseSelect');
+            if (!courses.length) {
+                sel.disabled = true;
+                sel.innerHTML = '<option value="">Upload a schedule first...</option>';
+                return;
+            }
+            sel.disabled = false;
+            sel.innerHTML = '<option value="">Pick the course...</option>' +
+                courses.map(c => `<option value="${esc(c.code)}">${esc(C.courseLabel(c))}</option>`).join('');
+        }
+
+        // ─── HTML upload ────────────────────────────────────────────────────
+        $('htmlFile').addEventListener('change', e => {
             const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = function(e) {
-                htmlContent = e.target.result;
-                document.getElementById('htmlStatus').innerText = '✓ Loaded: ' + file.name;
-                document.getElementById('htmlStatus').className = 'text-xs text-blue-600 font-bold';
+            reader.onload = ev => {
+                htmlContent = ev.target.result;
+                $('htmlStatus').innerText = '✓ Loaded: ' + file.name;
+                $('htmlStatus').className = 'text-xs text-blue-600 font-bold';
+                autoPickCourse();
             };
             reader.readAsText(file);
         });
 
-        // ─── PDF Table Extraction ──────────────────────────────────────────────────
+        function pageText() {
+            const doc = new DOMParser().parseFromString(htmlContent, 'text/html');
+            doc.querySelectorAll('script,style,noscript').forEach(n => n.remove());
+            if (!doc.body) return '';
+            // Join text nodes with spaces; plain textContent glues blocks together ("3:25 PMModule 2")
+            const parts = [];
+            const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) parts.push(walker.currentNode.nodeValue);
+            return parts.join(' ').replace(/\s+/g, ' ');
+        }
+
+        /** If the saved page mentions one of the section codes, select it. */
+        function autoPickCourse() {
+            if (!courses.length || !htmlContent || $('courseSelect').value) return;
+            const text = pageText().toUpperCase();
+            const hit = courses.find(c => text.includes(c.code));
+            if (hit) {
+                $('courseSelect').value = hit.code;
+                applyCourseDefaults();
+                $('parseMessage').innerText = `Detected ${hit.code} in the page.`;
+            }
+        }
+
+        function selectedCourse() {
+            return courses.find(c => c.code === $('courseSelect').value) || null;
+        }
+
+        function applyCourseDefaults() {
+            const c = selectedCourse();
+            if (!c) return;
+            const rule = C.defaultDueRule(c);
+            $('dueDay').value = String(rule.dueDay);
+            $('dueTime').value = C.minutesToHHMM(rule.dueTime);
+            $('ruleHint').innerText = c.async
+                ? 'Async course: defaulting to Sunday 11:59 PM.'
+                : `Class ${c.classDay}s ${C.fmtTime12(c.startTime)}, so due ${C.fmtTime12(c.startTime - 5)} (5 min before).`;
+        }
+
+        // ─── Matching helpers ───────────────────────────────────────────────
+        /** Regex for a calendar date in the formats Blackboard uses: 1/19/26, 01/19/2026, Jan 19, January 19 */
+        function dateRegex(iso) {
+            const [y, m, d] = iso.split('-').map(Number);
+            const mon = MONTHS[m - 1];
+            const numeric = `(?<!\\d)0?${m}[/\\-]0?${d}(?:[/\\-](?:${y}|${String(y).slice(2)}))?(?!\\d)`;
+            const named = `\\b${mon}[a-z]*\\.?\\s+0?${d}(?!\\d)`;
+            return new RegExp(`${numeric}|${named}`, 'i');
+        }
+
+        function timeRegex(min) {
+            const t = C.fmtTime12(min);              // "4:25 PM"
+            const [hm, ap] = t.split(' ');
+            return new RegExp(`(?<!\\d)${reEsc(hm)}\\s*${ap[0]}\\.?\\s*m`, 'i');
+        }
+
         /**
-         * Strategy: Extract all text items with their X/Y positions, then group
-         * them into rows by Y-coordinate proximity, and columns by X-coordinate.
-         * This reconstructs the table structure from the PDF's raw text stream.
+         * Text belonging to "Module N": from each mention up to the next mention of a
+         * different module (max 600 chars), so a neighbouring module's date isn't counted.
          */
-        async function extractScheduleFromPdf(pdf) {
-            const entries = [];
-            const numPages = pdf.numPages;
-
-            for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-                const page = await pdf.getPage(pageNum);
-                const textContent = await page.getTextContent();
-
-                // Collect all text items with position
-                const items = textContent.items.map(item => ({
-                    text: item.str.trim(),
-                    x: Math.round(item.transform[4]),
-                    y: Math.round(item.transform[5])
-                })).filter(item => item.text.length > 0);
-
-                // Group items into rows by Y coordinate (within ±4px tolerance)
-                const rows = groupIntoRows(items, 4);
-
-                // Try to parse each row for schedule data
-                for (const row of rows) {
-                    const parsed = parseScheduleRow(row);
-                    if (parsed) entries.push(...parsed);
+        function moduleSegments(text, n) {
+            const all = [...text.matchAll(/\bmodule\s*0?(\d{1,2})\b/gi)];
+            const segs = [];
+            all.forEach((m, i) => {
+                if (Number(m[1]) !== n) return;
+                let end = Math.min(text.length, m.index + 600);
+                for (let j = i + 1; j < all.length; j++) {
+                    if (Number(all[j][1]) !== n) { end = Math.min(end, all[j].index); break; }
                 }
-            }
-
-            return entries;
+                segs.push({ start: m.index, text: text.slice(m.index, end) });
+            });
+            return segs;
         }
 
-        function groupIntoRows(items, tolerance) {
-            // Sort by Y descending (PDF Y is bottom-up), then X ascending
-            items.sort((a, b) => b.y - a.y || a.x - b.x);
-
-            const rows = [];
-            let currentRow = [];
-            let currentY = null;
-
-            for (const item of items) {
-                if (currentY === null || Math.abs(item.y - currentY) <= tolerance) {
-                    currentRow.push(item);
-                    currentY = currentY === null ? item.y : (currentY + item.y) / 2;
-                } else {
-                    if (currentRow.length > 0) rows.push(currentRow);
-                    currentRow = [item];
-                    currentY = item.y;
-                }
-            }
-            if (currentRow.length > 0) rows.push(currentRow);
-
-            return rows;
+        function badge(cls, icon, label) {
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}">${icon ? `<i class="fas ${icon} mr-1"></i>` : ''}${label}</span>`;
         }
 
-        /**
-         * Parses a row (array of text items sorted by X) to find schedule data.
-         * Looks for patterns like:
-         *   - Course code (e.g. NUR301.01)
-         *   - Module number (e.g. 1, 2, ... 15)
-         *   - A date (MM/DD/YY or MM/DD/YYYY)
-         *
-         * The PDF schedule table columns are roughly:
-         *   Day | Course No. | Course Name | Start Date | Modules | Skip Dates
-         * But we only need: Course code, module count, start date.
-         *
-         * We return one entry per module found for the course row.
-         */
-        function parseScheduleRow(rowItems) {
-            // Build full row text by sorting items by X and joining
-            const sorted = [...rowItems].sort((a, b) => a.x - b.x);
-            const cells = mergeCellTokens(sorted);
-
-            if (cells.length < 2) return null;
-
-            const fullText = cells.join(' ');
-
-            // Look for a date anywhere in the row (MM/DD/YY or MM/DD/YYYY)
-            const dateMatch = fullText.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
-            if (!dateMatch) return null;
-
-            // Look for a course code: letters + digits + optional .section
-            const courseMatch = fullText.match(/\b([A-Z]{2,5}\d{3,4}(?:\.\d{1,3})?)\b/);
-            if (!courseMatch) return null;
-
-            // Look for a module count (a standalone number 1–15, or "15 wks" etc.)
-            // This is typically in the "Modules" column
-            const moduleCountMatch = fullText.match(/\b(1[0-5]|[1-9])\s*(?:wks?|weeks?|modules?)?\b/i);
-            const moduleCount = moduleCountMatch ? parseInt(moduleCountMatch[1]) : 15; // default 15
-
-            const courseCode = courseMatch[1];
-            const dateStr = dateMatch[0];
-
-            // We want one entry per module
-            const results = [];
-            for (let m = 1; m <= moduleCount; m++) {
-                results.push({
-                    course: courseCode,
-                    module: m,
-                    startDateStr: dateStr,
-                    rawRow: fullText
-                });
-            }
-            return results;
-        }
-
-        /**
-         * Merge adjacent text tokens that are close in X (within ~15px) into
-         * logical cell strings, splitting at larger gaps (column boundaries).
-         */
-        function mergeCellTokens(sortedItems) {
-            if (sortedItems.length === 0) return [];
-            const GAP_THRESHOLD = 20; // px gap to consider a new column
-
-            const cells = [];
-            let currentCell = sortedItems[0].text;
-            let lastX = sortedItems[0].x + (sortedItems[0].text.length * 5); // approx end
-
-            for (let i = 1; i < sortedItems.length; i++) {
-                const item = sortedItems[i];
-                const gap = item.x - lastX;
-                if (gap > GAP_THRESHOLD) {
-                    cells.push(currentCell.trim());
-                    currentCell = item.text;
-                } else {
-                    currentCell += ' ' + item.text;
-                }
-                lastX = item.x + (item.text.length * 5);
-            }
-            cells.push(currentCell.trim());
-            return cells.filter(c => c.length > 0);
-        }
-
-        function showPdfPreview() {
-            const preview = document.getElementById('pdfPreview');
-            const list = document.getElementById('pdfModuleList');
-            preview.classList.remove('hidden');
-
-            // Group by course for display
-            const byCourse = {};
-            for (const entry of parsedSchedule) {
-                if (!byCourse[entry.course]) byCourse[entry.course] = entry;
-            }
-
-            const lines = Object.values(byCourse).map(e =>
-                `${e.course} — starts ${e.startDateStr} (${parsedSchedule.filter(x => x.course === e.course).length} modules)`
-            );
-            list.innerHTML = lines.map(l => `<div class="py-0.5 border-b border-slate-100">${l}</div>`).join('');
-
-            document.getElementById('parseMessage').innerText =
-                `PDF parsed: ${Object.keys(byCourse).length} course(s), ${parsedSchedule.length} module entries.`;
-        }
-
-        // ─── Time helpers ──────────────────────────────────────────────────────────
-        function formatTime12(timeStr) {
-            const [hours, mins] = timeStr.split(':');
-            let h = parseInt(hours);
-            const ampm = h >= 12 ? 'PM' : 'AM';
-            h = h % 12;
-            h = h ? h : 12;
-            return {
-                display: `${h}:${mins} ${ampm}`,
-                regex: `${h}:${mins}\\s*${ampm}`
-            };
-        }
-
-        // ─── Compute due date from start date + module offset ─────────────────────
-        /**
-         * Given a course start date and a module number (1-based),
-         * the due date is typically: startDate + (module - 1) * 7 days,
-         * then advanced to the Sunday of that week (or configured due day).
-         * For simplicity we compute: dueDate = startDate + (moduleIndex * 7) days.
-         * This mirrors how the scheduler works.
-         */
-        function computeDueDate(startDateStr, moduleNumber) {
-            // Parse MM/DD/YY or MM/DD/YYYY
-            const parts = startDateStr.split(/[\/\-]/);
-            if (parts.length !== 3) return null;
-            let [m, d, y] = parts.map(Number);
-            if (y < 100) y += 2000;
-
-            const start = new Date(y, m - 1, d);
-            if (isNaN(start.getTime())) return null;
-
-            // Module 1 due = first Sunday on or after start + 0 weeks
-            // Module N due = first Sunday on or after start + (N-1) weeks
-            // Find next Sunday from start
-            const dayOfWeek = start.getDay(); // 0=Sun
-            const daysToSunday = (7 - dayOfWeek) % 7;
-            const firstDue = new Date(start);
-            firstDue.setDate(start.getDate() + daysToSunday);
-
-            // Add (moduleNumber - 1) weeks
-            const dueDate = new Date(firstDue);
-            dueDate.setDate(firstDue.getDate() + (moduleNumber - 1) * 7);
-
-            return dueDate;
-        }
-
-        function formatDateShort(dateObj) {
-            const m = dateObj.getMonth() + 1;
-            const d = dateObj.getDate();
-            return `${m}/${d}`;
-        }
-
-        // ─── Main Validation ───────────────────────────────────────────────────────
+        // ─── Main ───────────────────────────────────────────────────────────
         function runValidation() {
-            if (parsedSchedule.length === 0 || !htmlContent) {
-                alert('Please upload both the PDF schedule and Blackboard HTML file first.');
+            const c = selectedCourse();
+            if (!c || !htmlContent) {
+                alert('Upload the schedule and the Blackboard page, then pick the course.');
                 return;
             }
+            const dueDayRaw = $('dueDay').value;
+            const dueDay = dueDayRaw === 'class' ? 'class' : Number(dueDayRaw);
+            const dueTime = C.hhmmToMinutes($('dueTime').value) ?? 23 * 60 + 59;
+            const timeStr = C.fmtTime12(dueTime);
 
-            const timeInput = document.getElementById('globalTime').value;
-            const timeObj = formatTime12(timeInput);
-            const expectedTimeDisplay = timeObj.display;
-            const timeRegexStr = timeObj.regex;
+            const sched = C.buildSchedule({
+                startDate: c.startDate, endDate: c.endDate, moduleCount: c.moduleCount,
+                skipDates: c.skipDates, dueDay, dueTime,
+            });
 
-            const courseFilter = document.getElementById('courseFilter').value.trim().toUpperCase();
-
-            // Extract and flatten text from HTML
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlContent, 'text/html');
-            const rawPageText = doc.body.textContent || '';
-            const pageText = rawPageText.replace(/\s+/g, ' ').toLowerCase();
-
-            const tbody = document.getElementById('resultBody');
+            const text = pageText();
+            const tRe = timeRegex(dueTime);
+            const tbody = $('resultBody');
             tbody.innerHTML = '';
+            const tally = { match: 0, date: 0, time: 0, missing: 0 };
 
-            // Filter schedule if course filter set
-            let schedule = parsedSchedule;
-            if (courseFilter) {
-                schedule = schedule.filter(e => e.course.toUpperCase().includes(courseFilter));
-            }
+            for (const r of sched.rows) {
+                if (r.type === 'skip') {
+                    const tr = document.createElement('tr');
+                    tr.className = 'bg-red-50';
+                    tr.innerHTML = `<td class="p-4 text-red-500 font-bold">NO CLASS</td><td class="p-4 text-red-500" colspan="4">${C.fmtWithDay(r.classDate)} (skip week)</td>`;
+                    tbody.appendChild(tr);
+                    continue;
+                }
+                const dRe = dateRegex(r.dueDate);
+                const rRe = dateRegex(r.replyDate);
+                const segs = moduleSegments(text, r.module);
 
-            if (schedule.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-orange-500 italic">No entries match the course filter "${courseFilter}".</td></tr>`;
-                return;
-            }
-
-            for (const entry of schedule) {
-                const { course, module, startDateStr } = entry;
-
-                const dueDate = computeDueDate(startDateStr, module);
-                if (!dueDate) continue;
-
-                const month = dueDate.getMonth() + 1;
-                const day = dueDate.getDate();
-                const year = dueDate.getFullYear().toString().slice(-2);
-                const fullExpectedDate = `${month}/${day}/${year}`;
-                const fullExpected = `${fullExpectedDate} ${expectedTimeDisplay}`;
-
-                // Search page text for module reference
-                const modRegex = new RegExp(`module\\s*0?${module}\\b`, 'gi');
-                const dateRegex = new RegExp(`${month}[/\\-]${day}`, 'g');
-                const timeRegex = new RegExp(timeRegexStr, 'i');
-
-                const matches = [...pageText.matchAll(modRegex)];
-
-                let foundDate = false;
-                let foundTime = false;
-                let statusHtml = '';
-                let contextHtml = 'Module text not found in Blackboard HTML.';
-                let rowClass = 'bg-yellow-50';
-
-                if (matches.length > 0) {
-                    for (const m of matches) {
-                        const index = m.index;
-                        const start = Math.max(0, index - 400);
-                        const end = Math.min(pageText.length, index + 400);
-                        const snippet = pageText.substring(start, end);
-
-                        if (dateRegex.test(snippet)) {
-                            foundDate = true;
-                            if (timeRegex.test(snippet)) {
-                                foundTime = true;
-                            }
-
-                            if (foundDate && foundTime) {
-                                statusHtml = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"><i class="fas fa-check mr-1"></i>MATCH</span>';
-                                const highlighted = snippet.replace(m[0], `<b class="bg-yellow-200 text-black px-1 uppercase">${m[0]}</b>`);
-                                contextHtml = `...${highlighted}...`;
-                                rowClass = 'bg-white';
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!foundDate) {
-                        statusHtml = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"><i class="fas fa-times mr-1"></i>DATE MISMATCH</span>';
-                        contextHtml = `Found "Module ${module}" in HTML but expected date ${month}/${day} was not nearby.`;
-                        rowClass = 'bg-red-50';
-                    } else if (!foundTime) {
-                        statusHtml = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800"><i class="fas fa-clock mr-1"></i>TIME MISMATCH</span>';
-                        contextHtml = `Found "Module ${module}" and date, but time ${expectedTimeDisplay} not nearby.`;
-                        rowClass = 'bg-orange-50';
-                    }
-                } else {
-                    statusHtml = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">NOT FOUND</span>';
+                let status, context, rowClass;
+                if (!segs.length) {
+                    status = badge('bg-gray-100 text-gray-800', '', 'NOT FOUND');
+                    context = `"Module ${r.module}" isn't in the page.`;
                     rowClass = 'bg-slate-50';
+                    tally.missing++;
+                } else {
+                    // Prefer a segment with date + time, then date only
+                    let best = null, level = 0;
+                    for (const s of segs) {
+                        const dm = s.text.match(dRe);
+                        if (!dm) continue;
+                        const after = s.text.slice(dm.index, dm.index + 60);
+                        const lv = tRe.test(after) ? 2 : 1;
+                        if (lv > level) { level = lv; best = { s, dm }; }
+                        if (level === 2) break;
+                    }
+                    const replyFound = segs.some(s => rRe.test(s.text));
+                    const replyNote = replyFound ? ' Reply date found too.' : '';
+                    if (level === 2) {
+                        status = badge('bg-green-100 text-green-800', 'fa-check', 'MATCH');
+                        rowClass = 'bg-white';
+                        tally.match++;
+                    } else if (level === 1) {
+                        status = badge('bg-orange-100 text-orange-800', 'fa-clock', 'TIME MISMATCH');
+                        rowClass = 'bg-orange-50';
+                        tally.time++;
+                    } else {
+                        status = badge('bg-red-100 text-red-800', 'fa-times', 'DATE MISMATCH');
+                        rowClass = 'bg-red-50';
+                        tally.date++;
+                    }
+                    const s = best ? best.s : segs[0];
+                    let snip = esc(s.text.slice(0, 220));
+                    if (best) {
+                        const hit = esc(best.dm[0]);
+                        snip = snip.replace(hit, `<b class="bg-yellow-200 text-black px-0.5">${hit}</b>`);
+                    }
+                    context = `${snip}${s.text.length > 220 ? '...' : ''}<div class="text-slate-400 mt-1">${esc(replyNote)}</div>`;
                 }
 
                 const tr = document.createElement('tr');
-                tr.className = `${rowClass} border-b border-slate-100 hover:bg-slate-50 transition-colors`;
+                tr.className = `${rowClass} hover:bg-slate-50 transition-colors`;
                 tr.innerHTML = `
-                    <td class="p-4 font-medium text-slate-700 text-xs">${course}</td>
-                    <td class="p-4 font-medium text-slate-700">Module ${module}</td>
-                    <td class="p-4 text-slate-600">${fullExpected}</td>
-                    <td class="p-4">${statusHtml}</td>
-                    <td class="p-4 text-xs text-slate-500 font-mono leading-relaxed">${contextHtml}</td>
-                `;
+                    <td class="p-4 font-medium text-slate-700">Module ${r.module}</td>
+                    <td class="p-4 text-slate-600 whitespace-nowrap">${C.fmtWithDay(r.dueDate)} ${timeStr}</td>
+                    <td class="p-4 text-slate-500 whitespace-nowrap">${C.fmtWithDay(r.replyDate)}${r.replyEstimated ? ' *' : ''}</td>
+                    <td class="p-4">${status}</td>
+                    <td class="p-4 text-xs text-slate-500 font-mono leading-relaxed">${context}</td>`;
                 tbody.appendChild(tr);
             }
+
+            const sum = $('summary');
+            sum.classList.remove('hidden');
+            sum.innerHTML = `<b>${esc(c.code)}</b> ${esc(c.name)}: ` +
+                `<span class="text-green-700">${tally.match} match</span> &middot; ` +
+                `<span class="text-red-700">${tally.date} date mismatch</span> &middot; ` +
+                `<span class="text-orange-700">${tally.time} time mismatch</span> &middot; ` +
+                `<span class="text-slate-500">${tally.missing} not found</span>` +
+                (sched.warnings.length ? `<div class="text-amber-700 text-xs mt-1">${sched.warnings.map(esc).join('<br>')}</div>` : '');
         }
     </script>
 </body>
