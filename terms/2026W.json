@@ -1,0 +1,13 @@
+{
+  "code": "2026W",
+  "name": "2026 Winter",
+  "start": "2026-01-05",
+  "end": "2026-04-19",
+  "modules": 15,
+  "timeZone": "America/New_York",
+  "due": { "weekday": "Sun", "time": "23:59" },
+  "lastModule": { "weekday": "Fri" },
+  "breaks": [],
+  "holidays": [],
+  "source": "Blackboard term 2026W dates; module pattern checked against NC621.91.2026W"
+}

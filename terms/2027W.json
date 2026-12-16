@@ -1,0 +1,13 @@
+{
+  "code": "2027W",
+  "name": "2027 Winter",
+  "start": "2027-01-11",
+  "end": "2027-04-25",
+  "modules": 15,
+  "timeZone": "America/New_York",
+  "due": { "weekday": "Sun", "time": "23:59" },
+  "lastModule": { "weekday": "Fri" },
+  "breaks": [],
+  "holidays": [],
+  "source": "Blackboard term 2027W dates; matches the NC621.91.2027W hand move (M1 Sun 1/17/27 to M15 Fri 4/23/27)"
+}

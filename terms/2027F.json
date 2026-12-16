@@ -1,0 +1,19 @@
+{
+  "code": "2027F",
+  "name": "2027 Fall",
+  "start": "2027-09-06",
+  "end": "2027-12-19",
+  "modules": 15,
+  "timeZone": "America/New_York",
+  "due": {
+    "weekday": "Sun",
+    "time": "23:59"
+  },
+  "lastModule": {
+    "weekday": "Fri"
+  },
+  "breaks": [],
+  "holidays": [],
+  "draft": true,
+  "source": "Draft from Blackboard term _172_1 (2027-09-07 to 2027-12-19, 15 weeks). Check breaks, holidays and the last-module day, then remove \"draft\"."
+}

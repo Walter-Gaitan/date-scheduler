@@ -1,0 +1,19 @@
+{
+  "code": "2025W",
+  "name": "2025 Winter",
+  "start": "2024-01-01",
+  "end": "2025-04-19",
+  "modules": 15,
+  "timeZone": "America/New_York",
+  "due": {
+    "weekday": "Sun",
+    "time": "23:59"
+  },
+  "lastModule": {
+    "weekday": "Fri"
+  },
+  "breaks": [],
+  "holidays": [],
+  "draft": true,
+  "source": "Blackboard term record for 2025W has 2024 dates (Jan 2024 to Apr 2024), so this draft is wrong: set start/end by hand. Draft from Blackboard term _64_1 (2024-01-06 to 2025-04-19, 68 weeks). Check breaks, holidays and the last-module day, then remove \"draft\". The term has 68 weeks for 15 modules: add the break week(s)."
+}

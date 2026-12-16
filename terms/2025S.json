@@ -1,0 +1,19 @@
+{
+  "code": "2025S",
+  "name": "2025 Spring",
+  "start": "2025-05-05",
+  "end": "2025-08-17",
+  "modules": 15,
+  "timeZone": "America/New_York",
+  "due": {
+    "weekday": "Sun",
+    "time": "23:59"
+  },
+  "lastModule": {
+    "weekday": "Fri"
+  },
+  "breaks": [],
+  "holidays": [],
+  "draft": true,
+  "source": "Draft from Blackboard term _65_1 (2025-05-05 to 2025-08-17, 15 weeks). Check breaks, holidays and the last-module day, then remove \"draft\"."
+}
