@@ -27,6 +27,8 @@ Moves a course section's due dates from the term it was copied from to its new t
 
 Needs Node 22+ and the QA Chrome window from the Blackboard testing repo (`Open QA Chrome.cmd`), signed in to Blackboard. No `npm install`.
 
+Double-click **`Preview Dates.cmd`** and type section IDs (`NC621.91.2027W.SD`) or a term code (`2027S`). It opens the `out` folder when done.
+
 ### Term calendars: `terms/<code>.json`
 
 One file per term: first Monday, number of modules, due day and time, last-module day, break weeks and holidays. See the top of `term-calendar.js` for every field.
