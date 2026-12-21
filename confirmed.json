@@ -1,0 +1,6 @@
+{
+  "_about": "Dates that look off but are right, so they aren't flagged again. Use this only for courses with one section; with two or more, the tool compares sections by itself. daysOff is the number shown in the preview (negative = before the module's due day). If the date moves, the item is flagged again. Add \"term\": \"2027W\" to limit it to one term.",
+  "items": [
+    { "course": "NC615", "item": "Module 8 | Assessment: AHNCC Nurse Coaching Certification", "daysOff": -7, "why": "confirmed correct, Dec 2026" }
+  ]
+}

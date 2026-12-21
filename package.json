@@ -4,7 +4,7 @@
     "mammoth": "^1.11.0"
   },
   "scripts": {
-    "test": "node --test test/term-calendar.test.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
     "terms": "node cli/terms.mjs",
     "redate": "node cli/redate.mjs"
   }

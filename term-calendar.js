@@ -181,7 +181,7 @@
             let [h, m, s, ms] = [z.h, z.m, z.s, z.ms];
             if (opts.time) { [h, m] = opts.time.split(':').map(Number); s = 0; ms = 0; }
             row.newDue = fromZoned(date, h, m, s, ms, tzTo);
-            row.status = row.newDue === it.due ? 'keep' : 'move';
+            row.status = Date.parse(row.newDue) === Date.parse(it.due) ? 'keep' : 'move';
             const notes = fromDate ? [`module ${row.module} taken from its date`] : [];
             if (Math.abs(row.offset) > 6) { row.status = 'check'; notes.push(`due ${row.offset} days from its module's due day in ${from.code}: check the module number`); }
             if (holidays.has(date)) notes.push(`lands on ${holidays.get(date)}`);

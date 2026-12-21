@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { openTab, listTerms } from './chrome.mjs';
+import { connect } from './blackboard.mjs';
 
 const require = createRequire(import.meta.url);
 const TC = require('../term-calendar.js');
@@ -40,14 +40,16 @@ if (cmd === 'list') {
   for (const h of t.holidays || []) console.log(`  Holiday ${h.date} ${h.label}`);
 } else if (cmd === 'sync') {
   const since = Number(flag('since') || new Date().getFullYear() - 1);
-  const tab = await openTab();
-  let bb;
-  try { bb = await listTerms(tab); } finally { await tab.close(); }
+  let fromBb;
+  try {
+    const { bb, api } = await connect();
+    try { fromBb = await bb.listTerms(api); } finally { await api.close(); }
+  } catch (e) { console.log(e.message); process.exit(3); }
   const have = load();
   // Blackboard stores term dates at Pacific midnight; read them as Pacific dates.
   const pDate = iso => TC.toZoned(iso, 'America/Los_Angeles').date;
   let made = 0;
-  for (const b of bb.filter(x => /^\d{4}[WSFU]$/i.test(x.code || '') && Number(x.code.slice(0, 4)) >= since && x.start && x.end)) {
+  for (const b of fromBb.filter(x => /^\d{4}[WSFU]$/i.test(x.code || '') && Number(x.code.slice(0, 4)) >= since && x.start && x.end)) {
     const start = pDate(b.start), end = pDate(b.end);
     const monday = TC.addDays(start, -((TC.WD_NAMES.indexOf(TC.weekdayName(start)) + 6) % 7));
     const existing = have.find(t => t.code.toUpperCase() === b.code.toUpperCase());

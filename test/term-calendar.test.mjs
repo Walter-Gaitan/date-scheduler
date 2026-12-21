@@ -79,3 +79,8 @@ test('a course running a week behind the calendar keeps that shift, without flag
     assert.equal(rows.filter(r => r.status === 'check').length, 0);
     assert.equal(TC.toZoned(rows[0].newDue, 'America/New_York').date, '2027-01-24');
 });
+
+test('the same instant written another way counts as unchanged', () => {
+    const [r] = TC.redate([{ name: 'Module 1 | Quiz', due: '2027-01-18T04:59:00Z' }], term('2027W'), term('2027W'));
+    assert.equal(r.status, 'keep');
+});
